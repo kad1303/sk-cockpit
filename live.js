@@ -431,7 +431,7 @@ const Live = (() => {
     const unklar = r => (r.pruefen || []).length > 0;
     const busy = A.lexBusy = A.lexBusy || {};
     const doppelt = r => (A.lexDoppelt || {})[lexKey + '|' + ck(r.name)];
-    const lexCell = r => `<td class="r lex-col">${busy[r.name] ? '<span class="chip-draft">Lege an …</span>' : lexId(r) ? lexChip(r) + (doppelt(r) ? ` <span class="ab-warn" title="In Lexoffice gibt es ${doppelt(r)} Entwürfe für diesen Kunden und Monat – bitte einen löschen">⚠ ${doppelt(r)}×</span>` : '') : isCur ? '' : unklar(r) ? `<button class="btn ghost sm warn-btn" data-lex="${esc(r.name)}" data-check="1" title="${esc(r.pruefen.join('\n'))}">⚠ prüfen</button>` : `<button class="btn ghost sm" data-lex="${esc(r.name)}">→ Lexoffice</button>`}</td>`;
+    const lexCell = r => r.extern && !lexId(r) ? '<td class="r lex-col"><span class="chip-ok" title="laut Stundenliste bereits abgerechnet – kein Entwurf nötig">✓ abgerechnet</span></td>' : `<td class="r lex-col">${busy[r.name] ? '<span class="chip-draft">Lege an …</span>' : lexId(r) ? lexChip(r) + (doppelt(r) ? ` <span class="ab-warn" title="In Lexoffice gibt es ${doppelt(r)} Entwürfe für diesen Kunden und Monat – bitte einen löschen">⚠ ${doppelt(r)}×</span>` : '') : isCur ? '' : unklar(r) ? `<button class="btn ghost sm warn-btn" data-lex="${esc(r.name)}" data-check="1" title="${esc(r.pruefen.join('\n'))}">⚠ prüfen</button>` : `<button class="btn ghost sm" data-lex="${esc(r.name)}">→ Lexoffice</button>`}</td>`;
     // Beträge von Hand ändern: Zelle anklicken (gespeichert im Blatt „Abrechnung-Korrekturen“)
     const isKorr = (r, k) => (r.korr || []).includes(k);
     const editCell = (r, k, t) => k === 'sonder' ? `<td class="r num" title="${esc((r.sonderPos || []).map(s => s.text + ': ' + m2(s.betrag)).join('\n') || 'Blatt „Sonderposten“ in der Einstellungs-Tabelle')}">${r.sonder ? m2(r.sonder) : ''}</td>` : `<td class="r num edit-cell${isKorr(r, k) ? ' korr' : ''}" data-edit="${k}" data-n="${esc(r.name)}" data-t="${esc(t)}" title="${isKorr(r, k) ? `von Hand geändert – berechnet: ${m2((r.basis || {})[k] || 0)}. ` : ''}Anklicken zum Ändern">${r[k] ? (k === 'rabatt' ? '−' : '') + m2(r[k]) : ''}${isKorr(r, k) ? ' <span class="korr-mark">✎</span>' : ''}</td>`;
@@ -506,7 +506,7 @@ const Live = (() => {
     host.innerHTML = kopf +
       (clubHtml ?`<section class="panel"><div class="seg-switch" role="group">${views.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('')}</div></section>` + clubHtml : '') +
       `<section class="panel"><div class="panel-head">${clubHtml ? `<h2>Asi Coach – Privattraining ${ML[mo.m]}</h2>` : ''}<div class="seg-switch" role="group" ${fitMode || clubHtml ? 'hidden' : ''}>${views.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('')}</div>
-        <div class="actions"><input id="a-q" class="search" placeholder="Kunde suchen" value="${esc(st.q || '')}"><button class="btn ghost" type="button" id="a-csv">CSV</button>${!isCur && all.some(r => !lexId(r) && r.summe > 0) ? `<button class="btn" type="button" id="a-lexall">Alle als Lexoffice-Entwurf (${all.filter(r => !lexId(r) && r.summe > 0).length})</button>` : ''}</div></div>
+        <div class="actions"><input id="a-q" class="search" placeholder="Kunde suchen" value="${esc(st.q || '')}"><button class="btn ghost" type="button" id="a-csv">CSV</button>${!isCur && all.some(r => !lexId(r) && !r.extern && r.summe > 0) ? `<button class="btn" type="button" id="a-lexall">Alle als Lexoffice-Entwurf (${all.filter(r => !lexId(r) && !r.extern && r.summe > 0).length})</button>` : ''}</div></div>
         <div class="tbl-wrap"><table class="shop abr"><thead><tr><th>Name</th><th>Vorname</th>${used.map(p => `<th class="r">${esc(short(p))}</th>`).join('')}${extra.map(([, t]) => `<th class="r">${t}</th>`).join('')}<th class="r">Summe</th><th class="r lex-col">Lexoffice</th></tr>
           <tr class="price"><th>Preis je Einheit</th><th></th>${used.map(p => `<th class="r">${mo.prices[p] !== undefined ? m2(mo.prices[p]) : '?'}</th>`).join('')}${'<th></th>'.repeat(extra.length + 2)}</tr></thead>
         <tbody>${body || `<tr><td colspan="${span}" class="sub">Keine Einträge.</td></tr>`}</tbody>
@@ -573,7 +573,7 @@ const Live = (() => {
     const la = $('a-lexall');
     if (la) la.addEventListener('click', () => {
       // Kunden mit offenen Punkten bleiben aussen vor und muessen einzeln bestaetigt werden
-      const names = all.filter(r => !lexId(r) && r.summe > 0 && !unklar(r)).map(r => r.name), skip = all.filter(r => !lexId(r) && r.summe > 0 && unklar(r)).length;
+      const names = all.filter(r => !lexId(r) && !r.extern && r.summe > 0 && !unklar(r)).map(r => r.name), skip = all.filter(r => !lexId(r) && !r.extern && r.summe > 0 && unklar(r)).length;
       if (la.dataset.armed) lexSend(names, la);
       else { la.dataset.armed = '1'; la.textContent = `Wirklich ${names.length} Entwürfe für ${ML[mo.m]} anlegen?${skip ? ` (${skip} mit ⚠ einzeln prüfen)` : ''}`; la.classList.add('warn-btn'); }
     });
