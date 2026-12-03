@@ -392,7 +392,7 @@ const Live = (() => {
     const short = p => p === 'Fitness' ? '2-4 60' : p === 'Fitness PT' ? 'PT 60' : p.replace('Pro Coach', 'Pro').replace('Asi Coach', 'Asi');
     // Feste Spalten je Firma
     const nMon = ML[(mo.m + 1) % 12]; // Club und Akademie werden im Voraus fuer den Folgemonat berechnet
-    const extra = fitMode ? [['remote', 'Remote', 'Remote'], ['sonder', 'Sonder&shy;posten', 'Sonderposten'], ['rabatt', 'Rabatt', 'Rabatt']] : [['halle', 'Hallen&shy;kosten', 'Hallenkosten'], ['pauschale', 'Vertrags&shy;kosten', 'Vertragskosten'], ['vertrag', `Monats&shy;beitrag ${nMon.slice(0, 3)}.`, `Monatsbeitrag ${nMon}`], ['turnier', 'Turnier', 'Turnierbetreuung'], ['zusatz', 'Zusatz', 'Zusatzkosten'], ['sonder', 'Sonder&shy;posten', 'Sonderposten'], ['rabatt', 'Rabatt', 'Rabatt']];
+    const extra = fitMode ? [['remote', 'Remote', 'Remote'], ['sonder', 'Anzahlung Tennis&shy;reise', 'Anzahlung Tennisreise'], ['rabatt', 'Rabatt', 'Rabatt']] : [['halle', 'Hallen&shy;kosten', 'Hallenkosten'], ['pauschale', 'Vertrags&shy;kosten', 'Vertragskosten'], ['vertrag', `Monats&shy;beitrag ${nMon.slice(0, 3)}.`, `Monatsbeitrag ${nMon}`], ['turnier', 'Turnier', 'Turnierbetreuung'], ['zusatz', 'Zusatz', 'Zusatzkosten'], ['sonder', 'Anzahlung Tennis&shy;reise', 'Anzahlung Tennisreise'], ['rabatt', 'Rabatt', 'Rabatt']];
     const vsS = fitMode ? [] : (mo.vsStunden || []);
     const vsHtml = vsS.length ? `<section class="panel"><div class="panel-head"><h2>Vertragsspieler – gespielte Stunden ${ML[mo.m]}</h2><span class="sub">nur zur Kontrolle, wird nicht berechnet</span></div>
       <div class="tbl-wrap"><table class="shop"><thead><tr><th>Spieler</th><th class="r">Tennis h</th><th class="r">Fitness h</th><th class="r">Termine</th><th class="r">Vertrag</th></tr></thead>
@@ -480,7 +480,7 @@ const Live = (() => {
         ['Monatsbeitrag Akademie', sumOf(r => r.vertrag || 0), `${nMon} · Vertragsspieler`], ['Vertragskosten', sumOf(r => r.pauschale || 0), `Jahrespauschalen · Vertragsbeginn ${nMon}`],
         ['Club', sumOf(r => r.club || 0), `Monatsbeitrag ${nMon} · Serienrechnung`],
         ['Turnierbetreuung', sumOf(r => r.turnier || 0), `${ML[mo.m]} · laut Turnierliste ${m2(Math.round(tbSum * 100) / 100)}${tbOffen ? ` · ${tbOffen}× ohne Betrag` : ''}`]];
-    if (!fitMode && sumOf(r => r.sonder || 0)) ov.push(['Sonderposten', sumOf(r => r.sonder || 0), 'z. B. Anzahlung Tennisreise']);
+    if (!fitMode && sumOf(r => r.sonder || 0)) ov.push(['Anzahlung Tennisreise', sumOf(r => r.sonder || 0), 'Reise 26.03.–03.04.2027 (Blatt Sonderposten)']);
     if (!fitMode && sumOf(r => r.rabatt || 0)) ov.push(['Rabatt', -sumOf(r => r.rabatt || 0), `${ML[mo.m]} · von Hand`]);
     if (!fitMode) ov.push(['Gesamt', Math.round(ov.reduce((s, x) => s + x[1], 0) * 100) / 100, `${ML[mo.m]} / ${nMon}`]);
     const ovHtml = `<section class="panel"><div class="panel-head"><h2>Monatsübersicht</h2><span class="sub">für die Finanzübersicht · alle Kunden</span></div>
