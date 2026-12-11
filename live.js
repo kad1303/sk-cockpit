@@ -150,6 +150,24 @@ const Live = (() => {
   }
 
   // ---------- Trainerauslastung ----------
+  // Gesetzliche Feiertage Hessen (Mo–Fr zählen dann nicht als Arbeitstag)
+  const HOLI = {};
+  function holidays(y) {
+    if (HOLI[y]) return HOLI[y];
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const em = Math.floor((h + l - 7 * m + 114) / 31) - 1, ed = ((h + l - 7 * m + 114) % 31) + 1;
+    const easter = (off) => { const x = new Date(y, em, ed + off); return x.getMonth() + '-' + x.getDate(); };
+    const set = new Set(['0-1', '4-1', '9-3', '11-25', '11-26', easter(-2), easter(1), easter(39), easter(50), easter(60)]);
+    return (HOLI[y] = set);
+  }
+  // Arbeitstage Mo–Fr ohne Feiertage vom 1. bis einschließlich Tag `upto` des Monats
+  function workdays(y, m, upto) {
+    const last = Math.min(upto, new Date(y, m + 1, 0).getDate()), H = holidays(y);
+    let n = 0;
+    for (let d = 1; d <= last; d++) { const wd = new Date(y, m, d).getDay(); if (wd > 0 && wd < 6 && !H.has(m + '-' + d)) n++; }
+    return n;
+  }
   function trainerBlock(rows, months, st, idPrefix) {
     const now = new Date(), curIdx = months.length - 1;
     const sel = st.month === undefined ? curIdx - 1 : st.month;
@@ -157,14 +175,16 @@ const Live = (() => {
     const dim = new Date(mm.y, mm.m + 1, 0).getDate();
     const frac = isCur ? Math.min(1, now.getDate() / dim) : 1;
     const opts = months.map((x, i) => i).reverse().map(i => `<option value="${i}">${ML[months[i].m]} ${months[i].y}${i === curIdx ? ' (bis heute)' : ''}</option>`).join('');
-    // Soll steht als Stunden pro Woche in der Einstellungs-Tabelle → auf den Monat umrechnen (Tage ÷ 7).
-    // Werte über 60 sind ältere Monatswerte und werden direkt genommen.
-    const monthSoll = s => s ? (s > 60 ? s : s * dim / 7) : null;
+    // Soll steht als Stunden pro Woche in der Einstellungs-Tabelle → je Arbeitstag (Mo–Fr, ohne Feiertage Hessen) ein Fünftel davon.
+    // Laufender Monat: Arbeitstage bis einschließlich heute. Werte über 60 sind ältere Monatswerte (anteilig nach Kalendertagen).
+    const wdAt = i => { const x = months[i]; return workdays(x.y, x.m, i === curIdx ? now.getDate() : 31); };
+    const wdSel = wdAt(sel), wdFull = workdays(mm.y, mm.m, 31);
+    const monthSoll = s => s ? (s > 60 ? s * frac : s / 5 * wdSel) : null;
     // Urlaub laut Jahreskalender: je Urlaubstag (Mo–Fr) sinkt das Soll um ein Fünftel des Wochen-Solls (30 h → 6 h)
     const vacH = (r, i) => r.urlaub && r.urlaub[i] && r.soll && r.soll <= 60 ? r.urlaub[i] * r.soll / 5 : 0;
-    const list = rows.map(r => ({ name: r.name, ist: r.ist[sel], soll: r.soll ? Math.max(0, monthSoll(r.soll) * frac - vacH(r, sel)) : null, week: r.soll && r.soll <= 60 ? r.soll : null, vac: r.urlaub ? r.urlaub[sel] || 0 : 0 })).filter(r => r.ist !== null);
+    const list = rows.map(r => ({ name: r.name, ist: r.ist[sel], soll: r.soll ? Math.max(0, monthSoll(r.soll) - vacH(r, sel)) : null, week: r.soll && r.soll <= 60 ? r.soll : null, vac: r.urlaub ? r.urlaub[sel] || 0 : 0 })).filter(r => r.ist !== null);
     const weeks = [...new Set(list.map(r => r.week).filter(Boolean))];
-    const sollTxt = weeks.length === 1 ? `Soll = ${h1(weeks[0])} pro Woche, im ${ML[mm.m]} also ${h1(weeks[0] * dim / 7)}` : 'Soll je Trainer laut Einstellungs-Tabelle';
+    const sollTxt = weeks.length === 1 ? `Soll = ${h1(weeks[0])} pro Woche = ${h1(weeks[0] / 5)} je Arbeitstag (Mo–Fr, ohne Feiertage). Der ${ML[mm.m]} hat ${wdFull} Arbeitstage, also ${h1(weeks[0] / 5 * wdFull)}${isCur ? `; bis heute ${wdSel} Arbeitstage = ${h1(weeks[0] / 5 * wdSel)}` : ''}` : 'Soll je Trainer laut Einstellungs-Tabelle';
     const withSoll = list.filter(r => r.soll);
     const tIst = withSoll.reduce((s, r) => s + r.ist, 0), tSoll = withSoll.reduce((s, r) => s + r.soll, 0);
     // Jahresschnitt: alle Monate des laufenden Jahres bis heute (aktueller Monat anteilig)
@@ -174,7 +194,7 @@ const Live = (() => {
       if (!s) return 0;
       const d = new Date(months[i].y, months[i].m + 1, 0).getDate();
       const f = i === curIdx ? Math.min(1, now.getDate() / d) : 1;
-      return (s > 60 ? s : s * d / 7) * f;
+      return s > 60 ? s * f : s / 5 * wdAt(i);
     };
     const yearList = rows.filter(r => r.soll).map(r => {
       const ist = yIdx.reduce((s, i) => s + (r.ist[i] || 0), 0);
@@ -195,7 +215,7 @@ const Live = (() => {
     const yearHtml = yearList.length ? `<section class="panel"><div class="panel-head"><h2>Jahresschnitt ${yr}</h2>
         <span class="sub">${MS[months[yIdx[0]].m]}–heute · Team: ${h1(Math.round(yIst))} von ${h1(Math.round(ySoll))} · <b>${pct0(yIst / ySoll * 100)}</b></span></div>
         <ul class="trainers">${barList(yearList)}</ul>
-        <p class="hint">Alle Stunden seit Januar gegenüber dem Soll seit Januar (laufender Monat anteilig bis heute). Urlaub laut Jahreskalender ist abgezogen: 6 h je Urlaubstag (Mo–Fr).</p></section>` : '';
+        <p class="hint">Alle Stunden seit Januar gegenüber dem Soll seit Januar (laufender Monat bis heute). Soll je Arbeitstag Mo–Fr ohne Feiertage in Hessen. Urlaub laut Jahreskalender ist abgezogen: 6 h je Urlaubstag (Mo–Fr).</p></section>` : '';
     const maxV = Math.max(1, ...list.map(r => Math.max(r.ist, r.soll || 0))) * 1.08;
     const bars = list.map(r => {
       const p = r.soll ? r.ist / r.soll * 100 : null;
@@ -210,7 +230,7 @@ const Live = (() => {
       html: `<section class="panel"><div class="panel-head"><h2>${ML[mm.m]} ${mm.y}${isCur ? ' (bis heute)' : ''}</h2>
           ${tSoll ? `<span class="sub">Team: ${h1(tIst)} von ${h1(tSoll)} · <b>${pct0(tIst / tSoll * 100)}</b></span>` : ''}</div>
           <ul class="trainers">${bars || '<li class="sub">Keine Stundenliste für diesen Monat gefunden.</li>'}</ul>
-          <p class="hint"><b>${sollTxt}${isCur ? ', anteilig bis heute' : ''}.</b> Balken = gearbeitete Stunden laut Stundenliste, Strich = Soll. Grün ab 95 %, gelb ab 80 %.</p></section>` + yearHtml,
+          <p class="hint"><b>${sollTxt}.</b> Balken = gearbeitete Stunden laut Stundenliste, Strich = Soll. Grün ab 95 %, gelb ab 80 %.</p></section>` + yearHtml,
       bind: redraw => { const s = $(idPrefix + '-month'); s.value = String(sel); s.addEventListener('change', e => { st.month = +e.target.value; redraw(); }); },
     };
   }
@@ -220,7 +240,7 @@ const Live = (() => {
     const rows = T.rows.filter(r => r.co === company);
     const st = ui.trainer[company] = ui.trainer[company] || {};
     const b = trainerBlock(rows, T.months, st, 'tr');
-    host.innerHTML = head('Trainerauslastung', 'Gearbeitete Stunden aus „SK – Stundenlisten“ gegenüber dem Soll von 30 Stunden pro Woche. Das Soll lässt sich je Trainer in der Einstellungs-Tabelle in Google Drive ändern.', b.controls) + b.html;
+    host.innerHTML = head('Trainerauslastung', 'Gearbeitete Stunden aus „SK – Stundenlisten“ gegenüber dem Soll von 30 Stunden pro Woche, also 6 Stunden je Arbeitstag (Mo–Fr, ohne Feiertage in Hessen). Das Soll lässt sich je Trainer in der Einstellungs-Tabelle in Google Drive ändern.', b.controls) + b.html;
     b.bind(() => { drawTrainer(company, host); bindRefresh(host, 'trainer', company); });
   }
 
