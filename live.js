@@ -494,7 +494,7 @@ const Live = (() => {
     const sumOf = f => Math.round(tRows.reduce((s, r) => s + f(r), 0) * 100) / 100;
     const prodSum = test => sumOf(r => Object.keys(r.units).filter(test).reduce((s, p) => s + r.units[p] * (mo.prices[p] || 0), 0));
     const ov = fitMode
-      ? [['Training', sumOf(r => r.training), `${ML[mo.m]} · rückwirkend`], ['Remote', sumOf(r => r.remote || 0), `${nMon} · im Voraus`], ['Gesamt', sumOf(r => r.summe), `${tRows.filter(r => r.summe > 0).length} Kunden`]]
+      ? [['Training', sumOf(r => r.training), `${ML[mo.m]} · rückwirkend`], ['Remote', sumOf(r => r.remote || 0), `${ML[mo.m]} · Athletik Remote`], ['Gesamt', sumOf(r => r.summe), `${tRows.filter(r => r.summe > 0).length} Kunden`]]
       : [['Pro Coach', prodSum(p => /Pro Coach/.test(p)), `Privattraining ${ML[mo.m]}`], ['Asi Coach', prodSum(p => !/Pro Coach/.test(p) && !isClubP(p)), `Privattraining ${ML[mo.m]}`],
         ['Hallenkosten', sumOf(r => r.halle || 0), `${ML[mo.m]} · Kunden ohne Abo`], ['Zusatz', sumOf(r => r.zusatz || 0), `${ML[mo.m]} · z. B. Gastgebühr`],
         ['Monatsbeitrag Akademie', sumOf(r => r.vertrag || 0), `${nMon} · Vertragsspieler`], ['Vertragskosten', sumOf(r => r.pauschale || 0), `Jahrespauschalen · Vertragsbeginn ${nMon}`],
